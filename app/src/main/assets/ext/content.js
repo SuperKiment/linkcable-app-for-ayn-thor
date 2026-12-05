@@ -4,29 +4,57 @@
 // Partie DS : l'écran du haut ne montre que la moitié haute de #screen (256×384), en 4:3 centré.
 // html.lcd-ds est posé par page() ; html.lcd-ui (bouton ☰ ou touche Retour) rend l'interface du site.
 const CSS = `
+html.lcd-ds:not(.lcd-ui) { --lcd-game: calc(100vh * 4 / 3); }
 html.lcd-ds:not(.lcd-ui), html.lcd-ds:not(.lcd-ui) body { background: #000 !important; overflow: hidden !important; }
 /* Un ancêtre avec container-type/contain/transform deviendrait le bloc conteneur du position: fixed. */
 html.lcd-ds:not(.lcd-ui) :has(#screen-wrap) {
   container-type: normal !important; contain: none !important; transform: none !important; filter: none !important;
 }
+html.lcd-ds:not(.lcd-ui) body > header { display: none !important; }
+/* Jeu à gauche, pleine hauteur, 4:3 : seule la moitié haute de #screen (écran DS du haut) est visible. */
 html.lcd-ds:not(.lcd-ui) #screen-wrap {
-  position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+  position: fixed !important; left: 0 !important; top: 0 !important; right: auto !important; bottom: auto !important;
+  width: var(--lcd-game) !important; height: 100vh !important;
   max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important;
   transform: none !important; z-index: 2147483000 !important; background: #000 !important; overflow: hidden !important;
 }
 html.lcd-ds:not(.lcd-ui) #screen {
-  position: absolute !important; top: 0 !important; left: 50% !important;
-  height: 200vh !important; width: calc(200vh * 256 / 384) !important;
+  position: absolute !important; top: 0 !important; left: 0 !important;
+  width: 100% !important; height: 200% !important;
   max-width: none !important; max-height: none !important; margin: 0 !important; aspect-ratio: auto !important;
-  transform: translateX(-50%) !important; image-rendering: pixelated !important;
+  transform: none !important; image-rendering: pixelated !important;
 }
+/* Panneaux du site (joueurs, équipe, sauvages, chat…) en une colonne à droite du jeu. */
+html.lcd-ds:not(.lcd-ui) main {
+  position: fixed !important; top: 0 !important; bottom: 0 !important; right: 0 !important;
+  left: var(--lcd-game) !important; width: auto !important; height: auto !important;
+  display: flex !important; flex-direction: column !important; gap: 8px !important;
+  justify-content: flex-start !important; align-items: stretch !important;
+  margin: 0 !important; padding: 44px 6px 24px !important; overflow-y: auto !important; overscroll-behavior: contain;
+}
+/* Les deux colonnes du site fusionnent : leurs sections deviennent des éléments de main, triés par importance. */
+html.lcd-ds:not(.lcd-ui) main > aside { display: contents !important; }
+html.lcd-ds:not(.lcd-ui) main > aside > * {
+  margin: 0 !important; width: auto !important; max-width: none !important; flex: none !important;
+  order: 50; contain: none !important; container-type: normal !important;
+}
+html.lcd-ds:not(.lcd-ui) #players-section { order: 1 !important; }
+html.lcd-ds:not(.lcd-ui) #wild-section { order: 2 !important; }
+html.lcd-ds:not(.lcd-ui) #party-section { order: 3 !important; }
+html.lcd-ds:not(.lcd-ui) #soul-link-section { order: 4 !important; }
+html.lcd-ds:not(.lcd-ui) #chat-section { order: 5 !important; }
+html.lcd-ds:not(.lcd-ui) #invite-section { order: 90 !important; }
+html.lcd-ds:not(.lcd-ui) #support-section { order: 99 !important; }
+html.lcd-ds:not(.lcd-ui) #center { display: contents !important; }
 html.lcd-ds:not(.lcd-ui) #pad { display: none !important; }
 #lcd-ui-btn { display: none; }
+/* Mode DS : barre fine en tête de colonne. Interface du site affichée : petit bouton en haut à gauche pour revenir. */
 html.lcd-ds #lcd-ui-btn {
-  display: block; position: fixed; top: 12px; left: 12px; z-index: 2147483647;
-  width: 56px; height: 56px; border: 0; border-radius: 12px; padding: 0;
-  background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 28px; line-height: 56px;
-}`;
+  display: block; position: fixed; top: 6px; left: 6px; z-index: 2147483647;
+  height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14); color: #fff; font: 600 14px/32px system-ui, sans-serif;
+}
+html.lcd-ds:not(.lcd-ui) #lcd-ui-btn { left: calc(var(--lcd-game) + 6px); right: 6px; text-align: left; }`;
 
 function page(CSS, BRIDGE_URL) {
   if (window.__lcd) return;
@@ -79,7 +107,7 @@ function page(CSS, BRIDGE_URL) {
     const b = document.createElement('button');
     b.id = 'lcd-ui-btn';
     b.type = 'button';
-    b.textContent = '☰';
+    b.textContent = '☰  Menu du site';
     b.onclick = () => document.documentElement.classList.toggle('lcd-ui');
     document.body.appendChild(b);
   };
@@ -102,6 +130,11 @@ function page(CSS, BRIDGE_URL) {
   function onNative(d) {
     if (typeof d !== 'string') return;
     if (d === 'ui') { document.documentElement.classList.toggle('lcd-ui'); return; }
+    if (d.startsWith('scroll:')) {
+      const m = document.querySelector('main');
+      if (m) m.scrollBy(0, +d.slice(7));
+      return;
+    }
     if (d.startsWith('t:')) {
       const [type, x, y] = d.slice(2).split(',');
       touch(type, +x, +y);

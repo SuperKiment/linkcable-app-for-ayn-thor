@@ -23,6 +23,7 @@ class BottomPresentation(
     val renderer: FrameRenderer,
     private val onTouch: (String, Float, Float) -> Unit,
     private val onKey: (KeyEvent) -> Boolean,
+    private val onMotion: (MotionEvent) -> Boolean,
 ) : Presentation(context, display) {
 
     @Suppress("ClickableViewAccessibility")
@@ -73,4 +74,7 @@ class BottomPresentation(
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = onKey(event) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        onMotion(event) || super.dispatchGenericMotionEvent(event)
 }

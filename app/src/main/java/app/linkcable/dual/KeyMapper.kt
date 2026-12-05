@@ -7,7 +7,8 @@ import android.view.KeyEvent
 /**
  * Convertit les boutons de la manette du Thor en touches clavier, selon la
  * configuration clavier DS par défaut de linkcable.app :
- * A=X, B=Z, X=S, Y=A, L=Q, R=W, Start=Entrée, Select=Retour arrière, Mic=M, croix=flèches.
+ * A=X, B=Z, X=S, Y=A, L=Q, R=W, Start=Entrée, Select=Retour arrière, Mic=M (L3), croix=flèches,
+ * turbo=Espace (R2).
  * Si les touches ont été changées dans les réglages du site, adapter cette table.
  */
 object KeyMapper {
@@ -34,6 +35,7 @@ object KeyMapper {
             KeyEvent.KEYCODE_BUTTON_START to KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_BUTTON_SELECT to KeyEvent.KEYCODE_DEL,
             KeyEvent.KEYCODE_BUTTON_THUMBL to KeyEvent.KEYCODE_M,
+            KeyEvent.KEYCODE_BUTTON_R2 to KeyEvent.KEYCODE_SPACE, // turbo du site
             KeyEvent.KEYCODE_DPAD_UP to KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT to KeyEvent.KEYCODE_DPAD_LEFT,
@@ -56,7 +58,7 @@ object KeyMapper {
     private val scanCodes = mapOf(
         KeyEvent.KEYCODE_X to 45, KeyEvent.KEYCODE_Z to 44, KeyEvent.KEYCODE_S to 31, KeyEvent.KEYCODE_A to 30,
         KeyEvent.KEYCODE_Q to 16, KeyEvent.KEYCODE_W to 17, KeyEvent.KEYCODE_M to 50,
-        KeyEvent.KEYCODE_ENTER to 28, KeyEvent.KEYCODE_DEL to 14,
+        KeyEvent.KEYCODE_ENTER to 28, KeyEvent.KEYCODE_DEL to 14, KeyEvent.KEYCODE_SPACE to 57,
         KeyEvent.KEYCODE_DPAD_UP to 103, KeyEvent.KEYCODE_DPAD_DOWN to 108,
         KeyEvent.KEYCODE_DPAD_LEFT to 105, KeyEvent.KEYCODE_DPAD_RIGHT to 106,
     )

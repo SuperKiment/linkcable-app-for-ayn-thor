@@ -12,7 +12,9 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Display
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -33,6 +35,7 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebExtension
 import java.io.File
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -251,7 +254,7 @@ class MainActivity : AppCompatActivity() {
         if (presentation?.display?.displayId == d.displayId) return
         dismissPresentation()
         Log.i(TAG, "Écran du bas : id=${d.displayId} ${d.name} ${d.mode.physicalWidth}x${d.mode.physicalHeight}")
-        presentation = BottomPresentation(this, d, renderer, ::sendTouch, ::handleKey).also {
+        presentation = BottomPresentation(this, d, renderer, ::sendTouch, ::handleKey, ::handleMotion).also {
             try {
                 it.show()
             } catch (e: WindowManager.InvalidDisplayException) {
@@ -280,7 +283,7 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = handleKey(event) || super.dispatchKeyEvent(event)
 
     private fun handleKey(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
             // Retour : ferme la fenêtre de connexion si ouverte, sinon affiche / masque l'interface du site.
             // Ne ferme jamais l'app.
             if (event.action == KeyEvent.ACTION_UP) {
@@ -295,6 +298,28 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.ACTION_UP -> session.textInput.onKeyUp(mapped.keyCode, mapped)
         }
         return true
+    }
+
+    // Stick droit (axe vertical) : défilement de la colonne de panneaux, répété tant qu'il est incliné.
+    private var scrollAxis = 0f
+    private val scrollTick = object : Runnable {
+        override fun run() {
+            if (abs(scrollAxis) < STICK_DEAD_ZONE) return
+            bridge.send("scroll:${(scrollAxis * SCROLL_SPEED).toInt()}")
+            mainHandler.postDelayed(this, 16)
+        }
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean = handleMotion(event) || super.onGenericMotionEvent(event)
+
+    private fun handleMotion(event: MotionEvent): Boolean {
+        if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK ||
+            event.actionMasked != MotionEvent.ACTION_MOVE
+        ) return false
+        val was = abs(scrollAxis) >= STICK_DEAD_ZONE
+        scrollAxis = event.getAxisValue(MotionEvent.AXIS_RZ)
+        if (!was && abs(scrollAxis) >= STICK_DEAD_ZONE) mainHandler.post(scrollTick)
+        return false
     }
 
     // --- Test (build debug) ---------------------------------------------------------------
@@ -353,10 +378,24 @@ class MainActivity : AppCompatActivity() {
         private var sharedRuntime: GeckoRuntime? = null
         private var extension: GeckoResult<WebExtension>? = null
 
+        private const val DENSITY = 1.75f
+        private const val STICK_DEAD_ZONE = 0.25f
+        private const val SCROLL_SPEED = 14f
+
+        /** Copie la config Gecko des assets vers un fichier (Gecko lit un chemin). */
+        private fun geckoConfig(context: Context): String {
+            val f = File(context.filesDir, "gecko-config.yaml")
+            context.assets.open("gecko-config.yaml").use { i -> f.outputStream().use { i.copyTo(it) } }
+            return f.absolutePath
+        }
+
         /** Un seul GeckoRuntime par processus. */
         fun runtime(context: Context): GeckoRuntime = sharedRuntime ?: GeckoRuntime.create(
             context.applicationContext,
             GeckoRuntimeSettings.Builder()
+                .configFilePath(geckoConfig(context))
+                // Viewport CSS plus large (1920×1080 px physiques → ~1097×617 px CSS) : place pour les panneaux du site.
+                .displayDensityOverride(DENSITY)
                 .remoteDebuggingEnabled(BuildConfig.DEBUG)
                 .consoleOutput(BuildConfig.DEBUG)
                 .build(),

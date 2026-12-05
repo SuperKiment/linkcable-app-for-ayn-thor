@@ -1,0 +1,6 @@
+# Prefs Gecko lues au démarrage (GeckoRuntimeSettings.configFilePath).
+# Pointeur « fin + survol » : le site affiche sa mise en page bureau (panneaux joueurs, sauvages…)
+# au lieu de la mise en page mobile avec pad tactile. Valeurs : Coarse=1, Fine=2, Hover=4.
+prefs:
+  ui.primaryPointerCapabilities: 6
+  ui.allPointerCapabilities: 6
