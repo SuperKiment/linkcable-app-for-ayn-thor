@@ -85,7 +85,7 @@ function page(CSS, BRIDGE_URL) {
       ctx.__lcd = true;
       for (const n of ['drawImage', 'putImageData']) {
         const orig = ctx[n];
-        ctx[n] = function (...a) { dirty = drawn = true; return orig.apply(this, a); };
+        ctx[n] = function (...a) { dirty = drawn = true; window.__lcdDraws = (window.__lcdDraws || 0) + 1; return orig.apply(this, a); };
       }
     }
     return ctx;
@@ -141,7 +141,8 @@ function page(CSS, BRIDGE_URL) {
       return;
     }
     if (d.startsWith('e:')) { // build debug uniquement (filtré côté app)
-      try { console.log('lcd eval:', String((0, eval)(d.slice(2)))); } catch (err) { console.log('lcd eval error:', String(err)); }
+      Promise.resolve().then(() => (0, eval)(d.slice(2)))
+        .then((r) => console.log('lcd eval:', String(r)), (err) => console.log('lcd eval error:', String(err)));
     }
   }
 

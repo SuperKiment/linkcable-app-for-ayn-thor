@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.util.Log
 import android.view.SurfaceHolder
 import java.nio.ByteBuffer
 
@@ -33,8 +34,20 @@ class FrameRenderer {
     @Volatile var surfaceWidth = 0
     @Volatile var surfaceHeight = 0
 
+    private var frames = 0
+    private var statsAt = 0L
+
     /** [pixels] : RGBA, [w]×[h] octets × 4, à partir de la position courante. */
     fun draw(pixels: ByteBuffer, w: Int, h: Int) {
+        if (BuildConfig.DEBUG) {
+            frames++
+            val now = System.nanoTime()
+            if (now - statsAt > 5_000_000_000L) {
+                if (statsAt != 0L) Log.d("LinkCableDual", "Écran du bas : ${frames / 5f} fps")
+                frames = 0
+                statsAt = now
+            }
+        }
         val bmp = bitmap?.takeIf { it.width == w && it.height == h }
             ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bitmap = it }
         bmp.copyPixelsFromBuffer(pixels)
