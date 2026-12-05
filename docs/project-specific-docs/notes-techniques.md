@@ -21,3 +21,7 @@
 ## Test (build debug)
 - `adb shell am start -n app.linkcable.dual/.MainActivity -d <url> --es rom <chemin>` : le prochain sélecteur de fichier reçoit ce fichier (ROM copiée dans `/sdcard/Android/data/app.linkcable.dual/files/`).
 - `--es js '<code>'` : exécute du JS dans la page, résultat dans logcat (`lcd eval`). `click()` sur un `<input type=file>` est bloqué sans geste : taper avec `adb shell input -d 0 tap x y` (coordonnées CSS × devicePixelRatio).
+
+## Connexion (Google, Patreon)
+- Le site ouvre `/auth/login` (ou `/auth/patreon`) avec `window.open(..., "popup")`, puis la popup prévient la page par `BroadcastChannel("signin")` → rechargement.
+- GeckoView : `NavigationDelegate.onNewSession` crée une session popup affichée par-dessus l'écran du haut (`popupView`), navigation libre dedans, fermée par `window.close` ou Retour.

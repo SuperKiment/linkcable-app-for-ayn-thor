@@ -13,9 +13,11 @@ import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -35,6 +37,8 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
 
     private lateinit var geckoView: GeckoView
+    private lateinit var popupView: GeckoView
+    private var popup: GeckoSession? = null
     private lateinit var session: GeckoSession
     private val renderer = FrameRenderer()
     private var presentation: BottomPresentation? = null
@@ -60,7 +64,12 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         geckoView = GeckoView(this)
-        setContentView(geckoView)
+        // Fenêtres ouvertes par le site (connexion Google, Patreon), affichées par-dessus le jeu.
+        popupView = GeckoView(this).apply { visibility = View.GONE }
+        setContentView(FrameLayout(this).apply {
+            addView(geckoView)
+            addView(popupView)
+        })
         hideSystemBars()
 
         bridge = LocalBridge(onFrame = renderer::draw, onText = ::onPageText)
@@ -124,6 +133,35 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(Intent.ACTION_VIEW, uri))
             } catch (_: ActivityNotFoundException) {}
             return GeckoResult.deny()
+        }
+
+        override fun onNewSession(s: GeckoSession, uri: String): GeckoResult<GeckoSession> {
+            closePopup()
+            val p = GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(false).build())
+            p.promptDelegate = promptDelegate
+            p.permissionDelegate = permissionDelegate
+            p.contentDelegate = object : GeckoSession.ContentDelegate {
+                override fun onCloseRequest(session: GeckoSession) = closePopup()
+                override fun onCrash(session: GeckoSession) = closePopup()
+            }
+            popup = p
+            mainHandler.post {
+                popupView.setSession(p)
+                popupView.visibility = View.VISIBLE
+                popupView.requestFocus()
+            }
+            return GeckoResult.fromValue(p)
+        }
+    }
+
+    /** Ferme la fenêtre ouverte par le site (window.close, Retour, crash). */
+    private fun closePopup() {
+        val p = popup ?: return
+        popup = null
+        mainHandler.post {
+            popupView.visibility = View.GONE
+            popupView.releaseSession()
+            p.close()
         }
     }
 
@@ -243,10 +281,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleKey(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            // Retour : affiche / masque l'interface du site (menu, sauvegardes, chat), ne ferme pas l'app.
-            if (event.action == KeyEvent.ACTION_UP) bridge.send("ui")
+            // Retour : ferme la fenêtre de connexion si ouverte, sinon affiche / masque l'interface du site.
+            // Ne ferme jamais l'app.
+            if (event.action == KeyEvent.ACTION_UP) {
+                if (popup != null) closePopup() else bridge.send("ui")
+            }
             return true
         }
+        if (popup != null) return false // saisie normale dans la fenêtre de connexion
         val mapped = KeyMapper.translate(event) ?: return false
         when (mapped.action) {
             KeyEvent.ACTION_DOWN -> session.textInput.onKeyDown(mapped.keyCode, mapped)
@@ -285,6 +327,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         displayManager.unregisterDisplayListener(displayListener)
         dismissPresentation()
+        closePopup()
         bridge.close()
         session.close()
         super.onDestroy()

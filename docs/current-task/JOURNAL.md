@@ -3,3 +3,4 @@
 - 2026-12-05 : kit claude-kit posé (docs/, hook d'index, visual-docs). Valeurs choisies par Claude (autonomie, économie de tokens).
 - 2026-12-05 : site analysé (option de découpe, tactile, clavier) → `project-specific-docs/notes-techniques.md`.
 - 2026-12-05 : v1 WebView abandonnée (WebView Thor 109 32 bits, crash ROM 256 Mo). Décision utilisateur : GeckoView. v0.1 GeckoView testée sur le Thor.
+- 2026-12-05 : connexion Google réparée (support des popups GeckoView).
