@@ -12,8 +12,8 @@ android {
         applicationId = "app.linkcable.dual"
         minSdk = 30
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -24,6 +24,8 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    // Bibliothèques natives compressées dans l'APK : ~2× plus léger à télécharger.
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
