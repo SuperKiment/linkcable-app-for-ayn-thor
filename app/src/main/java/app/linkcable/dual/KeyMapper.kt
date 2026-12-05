@@ -14,11 +14,11 @@ import android.view.KeyEvent
 object KeyMapper {
 
     /**
-     * Android envoie BUTTON_A pour le bouton du bas (disposition Xbox). Le A de la DS
-     * est le bouton de droite : on inverse donc A/B et X/Y par défaut.
-     * Mettre à false si les boutons sont déjà inversés dans les réglages AYN.
+     * Sur le Thor (étiquettes Nintendo, réglage AYN flip_button_layout=0), le bouton étiqueté A
+     * envoie BUTTON_A : correspondance directe, vérifiée en jeu par l'utilisateur.
+     * Mettre à true si les boutons sont inversés dans les réglages AYN.
      */
-    var swapFaceButtons = true
+    var swapFaceButtons = false
 
     private fun table(): Map<Int, Int> {
         val a = if (swapFaceButtons) KeyEvent.KEYCODE_Z else KeyEvent.KEYCODE_X
