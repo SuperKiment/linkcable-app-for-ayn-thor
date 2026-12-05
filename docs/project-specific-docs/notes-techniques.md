@@ -33,3 +33,9 @@
 - Pièges : les `aside` du site ont un confinement de taille (hauteur 0) ; un ancêtre de `#screen-wrap` a `container-type: size` (bloc conteneur du `fixed`) ; le clavier virtuel redimensionne le contenu → `interactive-widget=overlays-content` + hauteur figée `--lcd-vh` hors saisie.
 - Raccourcis d'états : touches site par défaut F1 (charger) / Maj+F1 (sauvegarder).
 - Mesures (Noir/Blanc, Thor) : émulateur et rAF à 60 fps ; écran du bas ~50 fps pendant les animations, 0 envoi quand il est statique (déduplication).
+
+## Manette (v0.3)
+- Gérée par le site via l'API Gamepad de Gecko (« Odin Controller », mapping standard). Plus aucune conversion en clavier ni raccourci custom (KeyMapper supprimé).
+- GeckoView lit la manette dans `onKeyDown` / `onGenericMotionEvent` (`AndroidGamepadManager`). Quand l'écran du bas a le focus, `BottomPresentation` relaie les événements à `geckoView.dispatchKeyEvent` / `dispatchGenericMotionEvent` et remet la session focalisée (`session.setFocused(true)`).
+- Seul Retour est intercepté (ferme la fenêtre ouverte, sinon bascule l'interface du site) ; B est consommé par Gecko, pas de Retour de repli.
+- Test : `adb shell sendevent /dev/input/event10 1 304 1` (BTN_SOUTH) puis `... 1 304 0`, avec `0 0 0` après chaque. `input gamepad keyevent` est ignoré (périphérique virtuel). Ne pas lire l'état via l'intent `--es js` pendant l'appui (il reprend le focus) : journaliser depuis une boucle rAF dans la page.

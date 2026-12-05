@@ -7,3 +7,4 @@
 - 2026-12-05 : v0.2 ergonomie : mise en page bureau (densité + pointeur fin), colonne de panneaux, GBA, raccourcis L2, clavier sans redimensionnement.
 - 2026-12-05 : listes <select>, alert/confirm (délégués GeckoView), Retour ferme d'abord dialog/popover ; A/B/X/Y sans inversion.
 - 2026-12-05 : vitesse figée ×1 : API Gamepad coupée (dom.gamepad.enabled), R2 turbo retiré, speed=1 forcé, liste masquée.
+- 2026-12-05 : v0.3 manette 100 % site (API Gamepad), KeyMapper et raccourcis L2/R3/stick supprimés, relais depuis l'écran du bas ; vitesse toujours remise à ×1 au chargement, liste masquée.

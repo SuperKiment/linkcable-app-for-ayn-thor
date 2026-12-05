@@ -8,16 +8,8 @@ Application Android personnelle pour AYN Thor : joue à [linkcable.app](https://
 
 ## Manette
 
-| Commande | Action |
-|---|---|
-| Croix, A, B, X, Y, L1, R1, Start, Select | boutons DS/GBA |
-| L3 | micro DS |
-| R3 ou Retour | ferme la fenêtre ou liste ouverte, sinon interface complète du site / retour au jeu |
-| Stick droit (vertical) | défiler la colonne de panneaux |
-| L2 + ↑ / ↓ | panneau précédent / suivant |
-| L2 + Select | ouvrir le chat (clavier) |
-| L2 + L1 | sauvegarder l'état (slot courant) |
-| L2 + R1 | charger l'état (« Undo » du site pour annuler) |
+Gérée entièrement par le site (API Gamepad) : boutons et remappage dans Réglages > Controls > Remap « Controller ».
+L'app n'intercepte que Retour : ferme la fenêtre ouverte (réglages, liste…), sinon bascule l'interface complète du site. Ne ferme jamais l'app.
 
 Usage personnel uniquement. Pas de redistribution sans accord du développeur du site.
 
@@ -34,4 +26,3 @@ Prérequis : JDK 21, Android SDK avec `platforms;android-37.2`.
 
 - Moteur : GeckoView (Firefox embarqué). La WebView système du Thor (Chromium 109, 32 bits, non mise à jour) plante avec les ROM DS de 256 Mo.
 - Les sauvegardes du site sont stockées dans l'app, séparées de Chrome : exporter ses saves depuis Chrome (« Bring my save ») avant de basculer.
-- Si les touches du site ont été changées, adapter `KeyMapper.kt`. Si A/B sont inversés, changer `KeyMapper.swapFaceButtons`.

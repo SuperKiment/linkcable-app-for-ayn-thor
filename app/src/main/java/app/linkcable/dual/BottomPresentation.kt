@@ -16,6 +16,7 @@ import android.view.WindowManager
  * Écran du bas : affiche la moitié basse du canvas DS et renvoie le tactile.
  * [onTouch] reçoit (type, x, y) en coordonnées de la frame (0..largeur, 0..hauteur).
  * [onKey] reçoit les touches manette quand l'écran du bas a le focus.
+ * [onFocus] est appelé quand l'écran du bas prend le focus (la page doit rester active pour la manette).
  */
 class BottomPresentation(
     context: Context,
@@ -24,6 +25,7 @@ class BottomPresentation(
     private val onTouch: (String, Float, Float) -> Unit,
     private val onKey: (KeyEvent) -> Boolean,
     private val onMotion: (MotionEvent) -> Boolean,
+    private val onFocus: () -> Unit,
 ) : Presentation(context, display) {
 
     @Suppress("ClickableViewAccessibility")
@@ -71,6 +73,11 @@ class BottomPresentation(
                 onTouch("pointerup", fx, fy)
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) onFocus()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = onKey(event) || super.dispatchKeyEvent(event)

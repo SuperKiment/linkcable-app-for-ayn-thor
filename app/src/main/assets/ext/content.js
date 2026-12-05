@@ -77,7 +77,7 @@ function page(CSS, BRIDGE_URL) {
     dsHeight: 384, // deux écrans 256×192 empilés (screen-split=50, screen-arrange=stacked)
     gbaWidth: 240,
     gbaHeight: 160,
-    storage: { 'screen-split': '50', 'screen-arrange': 'stacked', controlsSource: 'keyboard', speed: '1' },
+    storage: { 'screen-split': '50', 'screen-arrange': 'stacked', speed: '1' },
   };
 
   // 1. Option de découpe, écrite avant le chargement des scripts du site.
@@ -181,20 +181,6 @@ function page(CSS, BRIDGE_URL) {
       document.documentElement.classList.toggle('lcd-ui');
       return;
     }
-    if (d === 'panel:next' || d === 'panel:prev') { jumpPanel(d === 'panel:next' ? 1 : -1); return; }
-    if (d === 'chat') {
-      const sec = document.getElementById('chat-section');
-      const details = sec?.querySelector('details');
-      if (details) details.open = true;
-      sec?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      sec?.querySelector('input, textarea')?.focus();
-      return;
-    }
-    if (d.startsWith('scroll:')) {
-      const m = document.querySelector('main');
-      if (m) m.scrollBy(0, +d.slice(7));
-      return;
-    }
     if (d.startsWith('t:')) {
       const [type, x, y] = d.slice(2).split(',');
       touch(type, +x, +y);
@@ -204,19 +190,6 @@ function page(CSS, BRIDGE_URL) {
       Promise.resolve().then(() => (0, eval)(d.slice(2)))
         .then((r) => console.log('lcd eval:', String(r)), (err) => console.log('lcd eval error:', String(err)));
     }
-  }
-
-  // Panneaux visibles de la colonne, dans l'ordre d'affichage (CSS order).
-  function jumpPanel(dir) {
-    const main = document.querySelector('main');
-    if (!main) return;
-    const top = main.getBoundingClientRect().top + 44; // sous la barre « Menu du site »
-    const panels = [...main.querySelectorAll(':scope > aside > section, :scope > aside > a')]
-      .filter((e) => e.offsetParent)
-      .map((e) => ({ e, y: e.getBoundingClientRect().top - top }))
-      .sort((a, b) => a.y - b.y);
-    const target = dir > 0 ? panels.find((p) => p.y > 4) : panels.reverse().find((p) => p.y < -4);
-    if (target) main.scrollBy({ top: target.y, behavior: 'smooth' });
   }
 
   // Tactile de l'écran du bas : (x, y) en pixels de l'écran DS du bas (0..255, 0..191).

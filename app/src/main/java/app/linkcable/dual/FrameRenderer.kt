@@ -113,13 +113,8 @@ class FrameRenderer {
     companion object {
         /** Aide-mémoire affiché sur l'écran du bas (à garder en phase avec le README). */
         private val CONTROLS = listOf(
-            "R3 / Retour" to "menu complet du site",
-            "Stick droit" to "défiler les panneaux",
-            "L2 + ↑ ↓" to "panneau précédent / suivant",
-            "L2 + Select" to "chat",
-            "L2 + L1" to "sauvegarder l'état",
-            "L2 + R1" to "charger l'état",
-            "L3" to "micro DS",
+            "Manette" to "gérée par le site",
+            "Retour" to "fermer la fenêtre / menu du site",
         )
     }
 }

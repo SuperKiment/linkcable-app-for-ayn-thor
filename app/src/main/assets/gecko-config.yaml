@@ -4,6 +4,3 @@
 prefs:
   ui.primaryPointerCapabilities: 6
   ui.allPointerCapabilities: 6
-  # Pas d'API Gamepad : le site associerait R2/L2 à accélérer/ralentir. La manette passe uniquement
-  # par la conversion en clavier (KeyMapper).
-  dom.gamepad.enabled: false

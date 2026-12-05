@@ -13,8 +13,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Display
-import android.view.InputDevice
-import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -37,7 +35,6 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebExtension
 import java.io.File
-import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -313,7 +310,7 @@ class MainActivity : AppCompatActivity() {
         if (presentation?.display?.displayId == d.displayId) return
         dismissPresentation()
         Log.i(TAG, "Écran du bas : id=${d.displayId} ${d.name} ${d.mode.physicalWidth}x${d.mode.physicalHeight}")
-        presentation = BottomPresentation(this, d, renderer, ::sendTouch, ::handleKey, ::handleMotion).also {
+        presentation = BottomPresentation(this, d, renderer, ::sendTouch, ::relayKey, ::relayMotion, ::keepPageFocused).also {
             try {
                 it.show()
             } catch (e: WindowManager.InvalidDisplayException) {
@@ -338,86 +335,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     // --- Manette ----------------------------------------------------------------------------
+    // Le site gère la manette lui-même (API Gamepad de Gecko). L'app n'intercepte que Retour.
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = handleKey(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = handleBack(event) || super.dispatchKeyEvent(event)
 
-    private fun handleKey(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
-            // Retour : ferme la fenêtre de connexion si ouverte, sinon affiche / masque l'interface du site.
-            // Ne ferme jamais l'app.
-            if (event.action == KeyEvent.ACTION_UP) {
-                if (popup != null) closePopup() else bridge.send("ui")
-            }
-            return true
-        }
-        if (popup != null) return false // saisie normale dans la fenêtre de connexion
-        if (handleShortcut(event)) return true
-        val mapped = KeyMapper.translate(event) ?: return false
-        when (mapped.action) {
-            KeyEvent.ACTION_DOWN -> session.textInput.onKeyDown(mapped.keyCode, mapped)
-            KeyEvent.ACTION_UP -> session.textInput.onKeyUp(mapped.keyCode, mapped)
+    /** Retour : ferme la fenêtre de connexion ou la fenêtre du site, sinon bascule l'interface. Ne ferme jamais l'app. */
+    private fun handleBack(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return false
+        if (event.action == KeyEvent.ACTION_UP) {
+            if (popup != null) closePopup() else bridge.send("ui")
         }
         return true
     }
+
+    /** Touches reçues par l'écran du bas (qui a le focus après un toucher) : transmises telles quelles à Gecko. */
+    private fun relayKey(event: KeyEvent): Boolean = handleBack(event) || geckoView.dispatchKeyEvent(event)
+
+    private fun relayMotion(event: MotionEvent): Boolean = geckoView.dispatchGenericMotionEvent(event)
 
     /**
-     * L2 sert de modificateur (aucun effet en jeu) : L2+L1 sauvegarde l'état (Maj+F1 sur le site),
-     * L2+R1 charge l'état (F1) (raccourcis du site par défaut : « F1-F4 load, Shift+F1-F4 save »),
-     * L2+haut/bas passe au panneau précédent/suivant, L2+Select ouvre le chat.
+     * L'écran du bas a pris le focus : GeckoView vient de rendre la page inactive (perte de focus de l'activité),
+     * et Gecko ne transmet la manette qu'à une page active. On la remet active juste après.
      */
-    private var l2Down = false
-
-    private fun handleShortcut(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2) {
-            l2Down = event.action == KeyEvent.ACTION_DOWN
-            return true
-        }
-        if (!l2Down) return false
-        val nav = when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> "panel:prev"
-            KeyEvent.KEYCODE_DPAD_DOWN -> "panel:next"
-            KeyEvent.KEYCODE_BUTTON_SELECT -> "chat"
-            else -> null
-        }
-        if (nav != null) {
-            if (event.action == KeyEvent.ACTION_DOWN) bridge.send(nav)
-            return true
-        }
-        if (event.keyCode != KeyEvent.KEYCODE_BUTTON_L1 && event.keyCode != KeyEvent.KEYCODE_BUTTON_R1) return false
-        if (event.repeatCount > 0) return true
-        val save = event.keyCode == KeyEvent.KEYCODE_BUTTON_L1
-        val meta = if (save) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
-        val key = KeyEvent(
-            event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_F1, 0, meta,
-            KeyCharacterMap.VIRTUAL_KEYBOARD, SCAN_F1, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD,
-        )
-        when (event.action) {
-            KeyEvent.ACTION_DOWN -> session.textInput.onKeyDown(key.keyCode, key)
-            KeyEvent.ACTION_UP -> session.textInput.onKeyUp(key.keyCode, key)
-        }
-        return true
-    }
-
-    // Stick droit (axe vertical) : défilement de la colonne de panneaux, répété tant qu'il est incliné.
-    private var scrollAxis = 0f
-    private val scrollTick = object : Runnable {
-        override fun run() {
-            if (abs(scrollAxis) < STICK_DEAD_ZONE) return
-            bridge.send("scroll:${(scrollAxis * SCROLL_SPEED).toInt()}")
-            mainHandler.postDelayed(this, 16)
-        }
-    }
-
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean = handleMotion(event) || super.onGenericMotionEvent(event)
-
-    private fun handleMotion(event: MotionEvent): Boolean {
-        if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK ||
-            event.actionMasked != MotionEvent.ACTION_MOVE
-        ) return false
-        val was = abs(scrollAxis) >= STICK_DEAD_ZONE
-        scrollAxis = event.getAxisValue(MotionEvent.AXIS_RZ)
-        if (!was && abs(scrollAxis) >= STICK_DEAD_ZONE) mainHandler.post(scrollTick)
-        return false
+    private fun keepPageFocused() {
+        mainHandler.post { session.setFocused(true) }
     }
 
     // --- Test (build debug) ---------------------------------------------------------------
@@ -477,9 +418,6 @@ class MainActivity : AppCompatActivity() {
         private var extension: GeckoResult<WebExtension>? = null
 
         private const val DENSITY = 1.75f
-        private const val STICK_DEAD_ZONE = 0.25f
-        private const val SCAN_F1 = 59
-        private const val SCROLL_SPEED = 14f
 
         /** Copie la config Gecko des assets vers un fichier (Gecko lit un chemin). */
         private fun geckoConfig(context: Context): String {
