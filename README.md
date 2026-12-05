@@ -2,9 +2,23 @@
 
 Application Android personnelle pour AYN Thor : joue à [linkcable.app](https://linkcable.app) avec les deux écrans DS répartis sur les deux écrans du Thor.
 
-- Écran du haut : écran DS du haut, en 4:3 centré (bouton ☰ ou touche Retour : interface du site, menu, sauvegardes, chat).
+- Écran du haut : jeu à gauche (DS : écran du haut en 4:3 pleine hauteur ; GBA : ×6), et à droite une colonne avec les panneaux du site (salon, joueurs et partenaires, Pokémon sauvages, équipe, soul link, chat…).
 - Écran du bas : écran DS du bas, tactile renvoyé au jeu.
-- Manette intégrée convertie en clavier (A=X, B=Z, X=S, Y=A, L=Q, R=W, Start=Entrée, Select=Retour arrière, L3=Mic).
+- « ☰ Menu du site » (en tête de colonne), Retour ou R3 : bascule vers l'interface complète du site (réglages, vitesse, son, états…).
+
+## Manette
+
+| Commande | Action |
+|---|---|
+| Croix, A, B, X, Y, L1, R1, Start, Select | boutons DS/GBA |
+| L3 | micro DS |
+| R2 | turbo (touche du site) |
+| R3 ou Retour | interface complète du site / retour au jeu |
+| Stick droit (vertical) | défiler la colonne de panneaux |
+| L2 + ↑ / ↓ | panneau précédent / suivant |
+| L2 + Select | ouvrir le chat (clavier) |
+| L2 + L1 | sauvegarder l'état (slot courant) |
+| L2 + R1 | charger l'état (« Undo » du site pour annuler) |
 
 Usage personnel uniquement. Pas de redistribution sans accord du développeur du site.
 

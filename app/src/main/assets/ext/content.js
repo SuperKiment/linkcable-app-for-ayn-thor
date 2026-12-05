@@ -5,9 +5,9 @@
 // html.lcd-ds est posé par page() ; html.lcd-ui (bouton ☰ ou touche Retour) rend l'interface du site.
 const CSS = `
 /* --lcd-game : largeur de la zone de jeu, à gauche ; le reste est la colonne de panneaux. */
-html.lcd-ds:not(.lcd-ui) { --lcd-game: calc(100vh * 4 / 3); --lcd-game-h: 100vh; }
+html.lcd-ds:not(.lcd-ui) { --lcd-game: calc(var(--lcd-vh, 100vh) * 4 / 3); --lcd-game-h: var(--lcd-vh, 100vh); }
 /* GBA 3:2, colonne d'au moins 274 px (largeur native des colonnes du site). */
-html.lcd-gba:not(.lcd-ui) { --lcd-game: min(calc(100vw - 274px), calc(100vh * 3 / 2)); --lcd-game-h: calc(var(--lcd-game) * 2 / 3); }
+html.lcd-gba:not(.lcd-ui) { --lcd-game: min(calc(100vw - 274px), calc(var(--lcd-vh, 100vh) * 3 / 2)); --lcd-game-h: calc(var(--lcd-game) * 2 / 3); }
 html.lcd-game:not(.lcd-ui), html.lcd-game:not(.lcd-ui) body { background: #000 !important; overflow: hidden !important; }
 /* Un ancêtre avec container-type/contain/transform deviendrait le bloc conteneur du position: fixed. */
 html.lcd-game:not(.lcd-ui) :has(#screen-wrap) {
@@ -28,7 +28,7 @@ html.lcd-game:not(.lcd-ui) #screen {
   transform: none !important; image-rendering: pixelated !important;
 }
 html.lcd-ds:not(.lcd-ui) #screen { height: 200% !important; }
-html.lcd-gba:not(.lcd-ui) #screen-wrap { top: calc((100vh - var(--lcd-game-h)) / 2) !important; }
+html.lcd-gba:not(.lcd-ui) #screen-wrap { top: calc((var(--lcd-vh, 100vh) - var(--lcd-game-h)) / 2) !important; }
 /* Panneaux du site (joueurs, équipe, sauvages, chat…) en une colonne à droite du jeu. */
 html.lcd-game:not(.lcd-ui) main {
   position: fixed !important; top: 0 !important; bottom: 0 !important; right: 0 !important;
@@ -59,7 +59,10 @@ html.lcd-game #lcd-ui-btn {
   height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
   background: rgba(255, 255, 255, 0.14); color: #fff; font: 600 14px/32px system-ui, sans-serif;
 }
-html.lcd-game:not(.lcd-ui) #lcd-ui-btn { left: calc(var(--lcd-game) + 6px); right: 6px; text-align: left; }`;
+html.lcd-game:not(.lcd-ui) #lcd-ui-btn {
+  left: var(--lcd-game); right: 0; top: 0; height: 40px; border-radius: 0; padding: 0 12px;
+  text-align: left; background: #16171b; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}`;
 
 function page(CSS, BRIDGE_URL) {
   if (window.__lcd) return;
@@ -130,6 +133,22 @@ function page(CSS, BRIDGE_URL) {
     document.body.appendChild(b);
   };
   document.addEventListener('DOMContentLoaded', addButton);
+  // Hauteur figée hors saisie : l'ouverture du clavier (et de la barre système) ne rétrécit pas le jeu.
+  const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+  const fixHeight = () => { if (!typing()) document.documentElement.style.setProperty('--lcd-vh', innerHeight + 'px'); };
+  addEventListener('resize', fixHeight);
+  fixHeight();
+  // Le clavier virtuel passe par-dessus la page au lieu de la redimensionner (le jeu ne bouge pas).
+  document.addEventListener('DOMContentLoaded', () => {
+    let meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'viewport';
+      meta.content = 'width=device-width, initial-scale=1';
+      document.head.appendChild(meta);
+    }
+    if (!/interactive-widget/.test(meta.content)) meta.content += ', interactive-widget=overlays-content';
+  });
 
   // 5. Pont WebSocket avec l'app (frames binaires vers l'app, tactile et commandes en texte vers la page).
   let ws = null;
@@ -148,6 +167,15 @@ function page(CSS, BRIDGE_URL) {
   function onNative(d) {
     if (typeof d !== 'string') return;
     if (d === 'ui') { document.documentElement.classList.toggle('lcd-ui'); return; }
+    if (d === 'panel:next' || d === 'panel:prev') { jumpPanel(d === 'panel:next' ? 1 : -1); return; }
+    if (d === 'chat') {
+      const sec = document.getElementById('chat-section');
+      const details = sec?.querySelector('details');
+      if (details) details.open = true;
+      sec?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      sec?.querySelector('input, textarea')?.focus();
+      return;
+    }
     if (d.startsWith('scroll:')) {
       const m = document.querySelector('main');
       if (m) m.scrollBy(0, +d.slice(7));
@@ -162,6 +190,19 @@ function page(CSS, BRIDGE_URL) {
       Promise.resolve().then(() => (0, eval)(d.slice(2)))
         .then((r) => console.log('lcd eval:', String(r)), (err) => console.log('lcd eval error:', String(err)));
     }
+  }
+
+  // Panneaux visibles de la colonne, dans l'ordre d'affichage (CSS order).
+  function jumpPanel(dir) {
+    const main = document.querySelector('main');
+    if (!main) return;
+    const top = main.getBoundingClientRect().top + 44; // sous la barre « Menu du site »
+    const panels = [...main.querySelectorAll(':scope > aside > section, :scope > aside > a')]
+      .filter((e) => e.offsetParent)
+      .map((e) => ({ e, y: e.getBoundingClientRect().top - top }))
+      .sort((a, b) => a.y - b.y);
+    const target = dir > 0 ? panels.find((p) => p.y > 4) : panels.reverse().find((p) => p.y < -4);
+    if (target) main.scrollBy({ top: target.y, behavior: 'smooth' });
   }
 
   // Tactile de l'écran du bas : (x, y) en pixels de l'écran DS du bas (0..255, 0..191).

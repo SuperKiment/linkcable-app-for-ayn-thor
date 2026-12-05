@@ -25,3 +25,11 @@
 ## Connexion (Google, Patreon)
 - Le site ouvre `/auth/login` (ou `/auth/patreon`) avec `window.open(..., "popup")`, puis la popup prévient la page par `BroadcastChannel("signin")` → rechargement.
 - GeckoView : `NavigationDelegate.onNewSession` crée une session popup affichée par-dessus l'écran du haut (`popupView`), navigation libre dedans, fermée par `window.close` ou Retour.
+
+## Mise en page (v0.2)
+- Gecko : `displayDensityOverride(1.75)` → viewport ~1088×612 CSS ; prefs `ui.primaryPointerCapabilities=6` / `ui.allPointerCapabilities=6` (pointeur fin + survol, `assets/gecko-config.yaml`) → le site affiche sa mise en page bureau (colonnes de panneaux) au lieu du mode mobile avec pad tactile (media queries `(pointer: coarse)` et `max-width: 1000px`).
+- Classes posées par le content script : `lcd-game` (jeu lancé), `lcd-ds` / `lcd-gba` (canvas 256×384 en 2D / 240×160 en WebGL2), `lcd-ui` (interface complète du site).
+- `lcd-game` : en-tête masqué, `#screen-wrap` fixe à gauche (`--lcd-game`), `main` = colonne à droite, `aside { display: contents }` pour fusionner les deux colonnes du site et trier les sections par `order`.
+- Pièges : les `aside` du site ont un confinement de taille (hauteur 0) ; un ancêtre de `#screen-wrap` a `container-type: size` (bloc conteneur du `fixed`) ; le clavier virtuel redimensionne le contenu → `interactive-widget=overlays-content` + hauteur figée `--lcd-vh` hors saisie.
+- Raccourcis d'états : touches site par défaut F1 (charger) / Maj+F1 (sauvegarder).
+- Mesures (Noir/Blanc, Thor) : émulateur et rAF à 60 fps ; écran du bas ~50 fps pendant les animations, 0 envoi quand il est statique (déduplication).

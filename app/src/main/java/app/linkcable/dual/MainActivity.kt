@@ -305,7 +305,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * L2 sert de modificateur (aucun effet en jeu) : L2+L1 sauvegarde l'état (Maj+F1 sur le site),
-     * L2+R1 charge l'état (F1). Raccourcis du site par défaut (« F1-F4 load, Shift+F1-F4 save »).
+     * L2+R1 charge l'état (F1) (raccourcis du site par défaut : « F1-F4 load, Shift+F1-F4 save »),
+     * L2+haut/bas passe au panneau précédent/suivant, L2+Select ouvre le chat.
      */
     private var l2Down = false
 
@@ -314,9 +315,18 @@ class MainActivity : AppCompatActivity() {
             l2Down = event.action == KeyEvent.ACTION_DOWN
             return true
         }
-        if (!l2Down || (event.keyCode != KeyEvent.KEYCODE_BUTTON_L1 && event.keyCode != KeyEvent.KEYCODE_BUTTON_R1)) {
-            return false
+        if (!l2Down) return false
+        val nav = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> "panel:prev"
+            KeyEvent.KEYCODE_DPAD_DOWN -> "panel:next"
+            KeyEvent.KEYCODE_BUTTON_SELECT -> "chat"
+            else -> null
         }
+        if (nav != null) {
+            if (event.action == KeyEvent.ACTION_DOWN) bridge.send(nav)
+            return true
+        }
+        if (event.keyCode != KeyEvent.KEYCODE_BUTTON_L1 && event.keyCode != KeyEvent.KEYCODE_BUTTON_R1) return false
         if (event.repeatCount > 0) return true
         val save = event.keyCode == KeyEvent.KEYCODE_BUTTON_L1
         val meta = if (save) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
