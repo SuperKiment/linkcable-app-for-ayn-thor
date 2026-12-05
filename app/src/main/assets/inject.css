@@ -1,0 +1,63 @@
+/* Partie DS : l'écran du haut ne montre que la moitié haute de #screen (256×384), en 4:3 centré.
+   html.lcd-ds est posé par inject.js ; html.lcd-ui (bouton ☰ ou touche Retour) rend l'interface du site. */
+html.lcd-ds:not(.lcd-ui),
+html.lcd-ds:not(.lcd-ui) body {
+  background: #000 !important;
+  overflow: hidden !important;
+}
+/* Un ancêtre avec container-type/contain/transform deviendrait le bloc conteneur du position: fixed. */
+html.lcd-ds:not(.lcd-ui) :has(#screen-wrap) {
+  container-type: normal !important;
+  contain: none !important;
+  transform: none !important;
+  filter: none !important;
+}
+html.lcd-ds:not(.lcd-ui) #screen-wrap {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  z-index: 2147483000 !important;
+  background: #000 !important;
+  overflow: hidden !important;
+}
+html.lcd-ds:not(.lcd-ui) #screen {
+  position: absolute !important;
+  top: 0 !important;
+  left: 50% !important;
+  height: 200vh !important;
+  width: calc(200vh * 256 / 384) !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  aspect-ratio: auto !important;
+  transform: translateX(-50%) !important;
+  image-rendering: pixelated !important;
+}
+html.lcd-ds:not(.lcd-ui) #pad {
+  display: none !important;
+}
+#lcd-ui-btn {
+  display: none;
+}
+html.lcd-ds #lcd-ui-btn {
+  display: block;
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 2147483647;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 28px;
+  line-height: 56px;
+  padding: 0;
+}
