@@ -63,14 +63,14 @@ class FrameRenderer {
     fun drawIdle(message: String) {
         render { c ->
             c.drawColor(Color.BLACK)
-            val lineH = c.height / (CONTROLS.size + 4f)
+            val lineH = c.height / 12f // taille fixe, indépendante du nombre de lignes
             titlePaint.textSize = lineH * 0.75f
             keyPaint.textSize = lineH * 0.55f
             descPaint.textSize = lineH * 0.55f
             var y = lineH * 1.6f
             c.drawText(message, c.width / 2f, y, titlePaint)
             y += lineH * 1.4f
-            val col = c.width * 0.42f
+            val col = c.width * 0.3f
             for ((key, desc) in CONTROLS) {
                 c.drawText(key, col - lineH * 0.4f, y, keyPaint)
                 c.drawText(desc, col + lineH * 0.4f, y, descPaint)
