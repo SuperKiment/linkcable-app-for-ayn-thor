@@ -13,6 +13,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -115,6 +116,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPageText(s: String) {
         when {
             s == "mode:ds" -> {}
+            s == "mode:gba" -> renderer.drawIdle("Partie GBA : un seul écran")
             s.startsWith("mode:") -> renderer.drawIdle(if (s == "mode:other") "Partie à un écran" else "LinkCable Dual")
         }
     }
@@ -292,10 +294,39 @@ class MainActivity : AppCompatActivity() {
             return true
         }
         if (popup != null) return false // saisie normale dans la fenêtre de connexion
+        if (handleShortcut(event)) return true
         val mapped = KeyMapper.translate(event) ?: return false
         when (mapped.action) {
             KeyEvent.ACTION_DOWN -> session.textInput.onKeyDown(mapped.keyCode, mapped)
             KeyEvent.ACTION_UP -> session.textInput.onKeyUp(mapped.keyCode, mapped)
+        }
+        return true
+    }
+
+    /**
+     * L2 sert de modificateur (aucun effet en jeu) : L2+L1 sauvegarde l'état (Maj+F1 sur le site),
+     * L2+R1 charge l'état (F1). Raccourcis du site par défaut (« F1-F4 load, Shift+F1-F4 save »).
+     */
+    private var l2Down = false
+
+    private fun handleShortcut(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2) {
+            l2Down = event.action == KeyEvent.ACTION_DOWN
+            return true
+        }
+        if (!l2Down || (event.keyCode != KeyEvent.KEYCODE_BUTTON_L1 && event.keyCode != KeyEvent.KEYCODE_BUTTON_R1)) {
+            return false
+        }
+        if (event.repeatCount > 0) return true
+        val save = event.keyCode == KeyEvent.KEYCODE_BUTTON_L1
+        val meta = if (save) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        val key = KeyEvent(
+            event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_F1, 0, meta,
+            KeyCharacterMap.VIRTUAL_KEYBOARD, SCAN_F1, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD,
+        )
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> session.textInput.onKeyDown(key.keyCode, key)
+            KeyEvent.ACTION_UP -> session.textInput.onKeyUp(key.keyCode, key)
         }
         return true
     }
@@ -380,6 +411,7 @@ class MainActivity : AppCompatActivity() {
 
         private const val DENSITY = 1.75f
         private const val STICK_DEAD_ZONE = 0.25f
+        private const val SCAN_F1 = 59
         private const val SCROLL_SPEED = 14f
 
         /** Copie la config Gecko des assets vers un fichier (Gecko lit un chemin). */

@@ -4,28 +4,33 @@
 // Partie DS : l'écran du haut ne montre que la moitié haute de #screen (256×384), en 4:3 centré.
 // html.lcd-ds est posé par page() ; html.lcd-ui (bouton ☰ ou touche Retour) rend l'interface du site.
 const CSS = `
-html.lcd-ds:not(.lcd-ui) { --lcd-game: calc(100vh * 4 / 3); }
-html.lcd-ds:not(.lcd-ui), html.lcd-ds:not(.lcd-ui) body { background: #000 !important; overflow: hidden !important; }
+/* --lcd-game : largeur de la zone de jeu, à gauche ; le reste est la colonne de panneaux. */
+html.lcd-ds:not(.lcd-ui) { --lcd-game: calc(100vh * 4 / 3); --lcd-game-h: 100vh; }
+/* GBA 3:2, colonne d'au moins 274 px (largeur native des colonnes du site). */
+html.lcd-gba:not(.lcd-ui) { --lcd-game: min(calc(100vw - 274px), calc(100vh * 3 / 2)); --lcd-game-h: calc(var(--lcd-game) * 2 / 3); }
+html.lcd-game:not(.lcd-ui), html.lcd-game:not(.lcd-ui) body { background: #000 !important; overflow: hidden !important; }
 /* Un ancêtre avec container-type/contain/transform deviendrait le bloc conteneur du position: fixed. */
-html.lcd-ds:not(.lcd-ui) :has(#screen-wrap) {
+html.lcd-game:not(.lcd-ui) :has(#screen-wrap) {
   container-type: normal !important; contain: none !important; transform: none !important; filter: none !important;
 }
-html.lcd-ds:not(.lcd-ui) body > header { display: none !important; }
-/* Jeu à gauche, pleine hauteur, 4:3 : seule la moitié haute de #screen (écran DS du haut) est visible. */
-html.lcd-ds:not(.lcd-ui) #screen-wrap {
+html.lcd-game:not(.lcd-ui) body > header { display: none !important; }
+/* Jeu à gauche. DS : 4:3 pleine hauteur, seule la moitié haute de #screen (écran DS du haut) est visible. */
+html.lcd-game:not(.lcd-ui) #screen-wrap {
   position: fixed !important; left: 0 !important; top: 0 !important; right: auto !important; bottom: auto !important;
-  width: var(--lcd-game) !important; height: 100vh !important;
+  width: var(--lcd-game) !important; height: var(--lcd-game-h) !important;
   max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important;
   transform: none !important; z-index: 2147483000 !important; background: #000 !important; overflow: hidden !important;
 }
-html.lcd-ds:not(.lcd-ui) #screen {
+html.lcd-game:not(.lcd-ui) #screen {
   position: absolute !important; top: 0 !important; left: 0 !important;
-  width: 100% !important; height: 200% !important;
+  width: 100% !important; height: 100% !important;
   max-width: none !important; max-height: none !important; margin: 0 !important; aspect-ratio: auto !important;
   transform: none !important; image-rendering: pixelated !important;
 }
+html.lcd-ds:not(.lcd-ui) #screen { height: 200% !important; }
+html.lcd-gba:not(.lcd-ui) #screen-wrap { top: calc((100vh - var(--lcd-game-h)) / 2) !important; }
 /* Panneaux du site (joueurs, équipe, sauvages, chat…) en une colonne à droite du jeu. */
-html.lcd-ds:not(.lcd-ui) main {
+html.lcd-game:not(.lcd-ui) main {
   position: fixed !important; top: 0 !important; bottom: 0 !important; right: 0 !important;
   left: var(--lcd-game) !important; width: auto !important; height: auto !important;
   display: flex !important; flex-direction: column !important; gap: 8px !important;
@@ -33,28 +38,28 @@ html.lcd-ds:not(.lcd-ui) main {
   margin: 0 !important; padding: 44px 6px 24px !important; overflow-y: auto !important; overscroll-behavior: contain;
 }
 /* Les deux colonnes du site fusionnent : leurs sections deviennent des éléments de main, triés par importance. */
-html.lcd-ds:not(.lcd-ui) main > aside { display: contents !important; }
-html.lcd-ds:not(.lcd-ui) main > aside > * {
+html.lcd-game:not(.lcd-ui) main > aside { display: contents !important; }
+html.lcd-game:not(.lcd-ui) main > aside > * {
   margin: 0 !important; width: auto !important; max-width: none !important; flex: none !important;
   order: 50; contain: none !important; container-type: normal !important;
 }
-html.lcd-ds:not(.lcd-ui) #players-section { order: 1 !important; }
-html.lcd-ds:not(.lcd-ui) #wild-section { order: 2 !important; }
-html.lcd-ds:not(.lcd-ui) #party-section { order: 3 !important; }
-html.lcd-ds:not(.lcd-ui) #soul-link-section { order: 4 !important; }
-html.lcd-ds:not(.lcd-ui) #chat-section { order: 5 !important; }
-html.lcd-ds:not(.lcd-ui) #invite-section { order: 90 !important; }
-html.lcd-ds:not(.lcd-ui) #support-section { order: 99 !important; }
-html.lcd-ds:not(.lcd-ui) #center { display: contents !important; }
-html.lcd-ds:not(.lcd-ui) #pad { display: none !important; }
+html.lcd-game:not(.lcd-ui) #players-section { order: 1 !important; }
+html.lcd-game:not(.lcd-ui) #wild-section { order: 2 !important; }
+html.lcd-game:not(.lcd-ui) #party-section { order: 3 !important; }
+html.lcd-game:not(.lcd-ui) #soul-link-section { order: 4 !important; }
+html.lcd-game:not(.lcd-ui) #chat-section { order: 5 !important; }
+html.lcd-game:not(.lcd-ui) #invite-section { order: 90 !important; }
+html.lcd-game:not(.lcd-ui) #support-section { order: 99 !important; }
+html.lcd-game:not(.lcd-ui) #center { display: contents !important; }
+html.lcd-game:not(.lcd-ui) #pad { display: none !important; }
 #lcd-ui-btn { display: none; }
 /* Mode DS : barre fine en tête de colonne. Interface du site affichée : petit bouton en haut à gauche pour revenir. */
-html.lcd-ds #lcd-ui-btn {
+html.lcd-game #lcd-ui-btn {
   display: block; position: fixed; top: 6px; left: 6px; z-index: 2147483647;
   height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
   background: rgba(255, 255, 255, 0.14); color: #fff; font: 600 14px/32px system-ui, sans-serif;
 }
-html.lcd-ds:not(.lcd-ui) #lcd-ui-btn { left: calc(var(--lcd-game) + 6px); right: 6px; text-align: left; }`;
+html.lcd-game:not(.lcd-ui) #lcd-ui-btn { left: calc(var(--lcd-game) + 6px); right: 6px; text-align: left; }`;
 
 function page(CSS, BRIDGE_URL) {
   if (window.__lcd) return;
@@ -65,6 +70,8 @@ function page(CSS, BRIDGE_URL) {
     screenId: 'screen',
     dsWidth: 256,
     dsHeight: 384, // deux écrans 256×192 empilés (screen-split=50, screen-arrange=stacked)
+    gbaWidth: 240,
+    gbaHeight: 160,
     storage: { 'screen-split': '50', 'screen-arrange': 'stacked', controlsSource: 'keyboard' },
   };
 
@@ -78,6 +85,17 @@ function page(CSS, BRIDGE_URL) {
   let drawn = false; // le site a dessiné au moins une frame (jeu lancé)
   const origGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, opts) {
+    if (type === 'webgl2' && this.id === SITE.screenId) { // GBA : on note seulement que le jeu dessine
+      const gl = origGetContext.call(this, type, opts);
+      if (gl && !gl.__lcd) {
+        gl.__lcd = true;
+        for (const n of ['drawArrays', 'drawElements']) {
+          const orig = gl[n];
+          gl[n] = function (...a) { drawn = true; return orig.apply(this, a); };
+        }
+      }
+      return gl;
+    }
     const mine = type === '2d' && this.id === SITE.screenId;
     if (mine) opts = Object.assign({}, opts, { willReadFrequently: true });
     const ctx = origGetContext.call(this, type, opts);
@@ -165,11 +183,15 @@ function page(CSS, BRIDGE_URL) {
     requestAnimationFrame(loop);
     const c = document.getElementById(SITE.screenId);
     const isDs = !!c && drawn && c.width === SITE.dsWidth && c.height === SITE.dsHeight;
-    const m = !c || !drawn ? 'none' : isDs ? 'ds' : 'other';
+    const isGba = !!c && drawn && c.width === SITE.gbaWidth && c.height === SITE.gbaHeight;
+    const m = !c || !drawn ? 'none' : isDs ? 'ds' : isGba ? 'gba' : 'other';
     if (m !== mode && ws) {
       mode = m;
-      document.documentElement.classList.toggle('lcd-ds', isDs);
-      if (isDs) addButton();
+      const cl = document.documentElement.classList;
+      cl.toggle('lcd-ds', isDs);
+      cl.toggle('lcd-gba', isGba);
+      cl.toggle('lcd-game', isDs || isGba);
+      if (isDs || isGba) addButton();
       send('mode:' + m);
       last = null;
       dirty = true;
