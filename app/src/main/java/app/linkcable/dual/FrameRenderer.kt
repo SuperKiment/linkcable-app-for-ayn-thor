@@ -19,7 +19,6 @@ class FrameRenderer {
 
     private var bitmap: Bitmap? = null
     private val paint = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
-    private val textPaint = Paint().apply { color = Color.GRAY; textSize = 40f; textAlign = Paint.Align.CENTER }
     private val src = Rect()
 
     /** Rectangle de jeu dans la Surface, lu par le thread UI pour le tactile. */
@@ -60,13 +59,32 @@ class FrameRenderer {
         }
     }
 
-    /** Écran du bas sans jeu DS (accueil, partie GBA). */
+    /** Écran du bas sans jeu DS (accueil, partie GBA) : titre + aide-mémoire des commandes. */
     fun drawIdle(message: String) {
         render { c ->
             c.drawColor(Color.BLACK)
-            c.drawText(message, c.width / 2f, c.height / 2f, textPaint)
+            val lineH = c.height / (CONTROLS.size + 4f)
+            titlePaint.textSize = lineH * 0.75f
+            keyPaint.textSize = lineH * 0.55f
+            descPaint.textSize = lineH * 0.55f
+            var y = lineH * 1.6f
+            c.drawText(message, c.width / 2f, y, titlePaint)
+            y += lineH * 1.4f
+            val col = c.width * 0.42f
+            for ((key, desc) in CONTROLS) {
+                c.drawText(key, col - lineH * 0.4f, y, keyPaint)
+                c.drawText(desc, col + lineH * 0.4f, y, descPaint)
+                y += lineH
+            }
         }
     }
+
+    private val titlePaint = Paint().apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; isAntiAlias = true }
+    private val keyPaint = Paint().apply {
+        color = Color.rgb(230, 90, 90); textAlign = Paint.Align.RIGHT; isAntiAlias = true
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
+    private val descPaint = Paint().apply { color = Color.LTGRAY; textAlign = Paint.Align.LEFT; isAntiAlias = true }
 
     private inline fun render(block: (Canvas) -> Unit) {
         val h = holder ?: return
@@ -90,5 +108,19 @@ class FrameRenderer {
         val t = (sh - h) / 2f
         val r = target
         if (r.left != l || r.top != t || r.width() != w || r.height() != h) target = RectF(l, t, l + w, t + h)
+    }
+
+    companion object {
+        /** Aide-mémoire affiché sur l'écran du bas (à garder en phase avec le README). */
+        private val CONTROLS = listOf(
+            "R2" to "turbo",
+            "R3 / Retour" to "menu complet du site",
+            "Stick droit" to "défiler les panneaux",
+            "L2 + ↑ ↓" to "panneau précédent / suivant",
+            "L2 + Select" to "chat",
+            "L2 + L1" to "sauvegarder l'état",
+            "L2 + R1" to "charger l'état",
+            "L3" to "micro DS",
+        )
     }
 }
