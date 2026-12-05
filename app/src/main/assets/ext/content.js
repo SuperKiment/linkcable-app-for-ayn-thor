@@ -52,6 +52,8 @@ html.lcd-game:not(.lcd-ui) #invite-section { order: 90 !important; }
 html.lcd-game:not(.lcd-ui) #support-section { order: 99 !important; }
 html.lcd-game:not(.lcd-ui) #center { display: contents !important; }
 html.lcd-game:not(.lcd-ui) #pad { display: none !important; }
+/* Vitesse du jeu figée à ×1 (choix utilisateur) : liste masquée partout. */
+#speed-field { display: none !important; }
 #lcd-ui-btn { display: none; }
 /* Mode DS : barre fine en tête de colonne. Interface du site affichée : petit bouton en haut à gauche pour revenir. */
 html.lcd-game #lcd-ui-btn {
@@ -75,7 +77,7 @@ function page(CSS, BRIDGE_URL) {
     dsHeight: 384, // deux écrans 256×192 empilés (screen-split=50, screen-arrange=stacked)
     gbaWidth: 240,
     gbaHeight: 160,
-    storage: { 'screen-split': '50', 'screen-arrange': 'stacked', controlsSource: 'keyboard' },
+    storage: { 'screen-split': '50', 'screen-arrange': 'stacked', controlsSource: 'keyboard', speed: '1' },
   };
 
   // 1. Option de découpe, écrite avant le chargement des scripts du site.

@@ -113,7 +113,6 @@ class FrameRenderer {
     companion object {
         /** Aide-mémoire affiché sur l'écran du bas (à garder en phase avec le README). */
         private val CONTROLS = listOf(
-            "R2" to "turbo",
             "R3 / Retour" to "menu complet du site",
             "Stick droit" to "défiler les panneaux",
             "L2 + ↑ ↓" to "panneau précédent / suivant",

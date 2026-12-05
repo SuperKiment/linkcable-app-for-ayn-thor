@@ -8,7 +8,7 @@ import android.view.KeyEvent
  * Convertit les boutons de la manette du Thor en touches clavier, selon la
  * configuration clavier DS par défaut de linkcable.app :
  * A=X, B=Z, X=S, Y=A, L=Q, R=W, Start=Entrée, Select=Retour arrière, Mic=M (L3), croix=flèches,
- * turbo=Espace (R2).
+ * Pas de turbo ni de changement de vitesse (désactivés exprès).
  * Si les touches ont été changées dans les réglages du site, adapter cette table.
  */
 object KeyMapper {
@@ -35,7 +35,6 @@ object KeyMapper {
             KeyEvent.KEYCODE_BUTTON_START to KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_BUTTON_SELECT to KeyEvent.KEYCODE_DEL,
             KeyEvent.KEYCODE_BUTTON_THUMBL to KeyEvent.KEYCODE_M,
-            KeyEvent.KEYCODE_BUTTON_R2 to KeyEvent.KEYCODE_SPACE, // turbo du site
             KeyEvent.KEYCODE_DPAD_UP to KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT to KeyEvent.KEYCODE_DPAD_LEFT,

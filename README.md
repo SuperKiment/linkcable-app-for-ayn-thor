@@ -12,7 +12,6 @@ Application Android personnelle pour AYN Thor : joue à [linkcable.app](https://
 |---|---|
 | Croix, A, B, X, Y, L1, R1, Start, Select | boutons DS/GBA |
 | L3 | micro DS |
-| R2 | turbo (touche du site) |
 | R3 ou Retour | ferme la fenêtre ou liste ouverte, sinon interface complète du site / retour au jeu |
 | Stick droit (vertical) | défiler la colonne de panneaux |
 | L2 + ↑ / ↓ | panneau précédent / suivant |
