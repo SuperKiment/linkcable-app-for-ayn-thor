@@ -1,6 +1,7 @@
 package app.linkcable.dual
 
 import android.Manifest
+import androidx.appcompat.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -187,6 +188,62 @@ class MainActivity : AppCompatActivity() {
                 filePrompt = null
                 result.complete(prompt.dismiss())
             }
+            return result
+        }
+
+        // Liste déroulante <select> : GeckoView n'affiche rien sans ce délégué.
+        override fun onChoicePrompt(
+            s: GeckoSession,
+            prompt: PromptDelegate.ChoicePrompt,
+        ): GeckoResult<PromptDelegate.PromptResponse> {
+            val result = GeckoResult<PromptDelegate.PromptResponse>()
+            val choices = prompt.choices.flatMap { c -> c.items?.toList() ?: listOf(c) }
+                .filter { !it.separator && !it.disabled }
+            val labels = choices.map { it.label }.toTypedArray()
+            val builder = AlertDialog.Builder(this@MainActivity)
+                .setOnCancelListener { result.complete(prompt.dismiss()) }
+            if (prompt.type == PromptDelegate.ChoicePrompt.Type.MULTIPLE) {
+                val checked = choices.map { it.selected }.toBooleanArray()
+                builder.setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        result.complete(prompt.confirm(choices.filterIndexed { i, _ -> checked[i] }
+                            .map { it.id }.toTypedArray()))
+                    }
+            } else {
+                builder.setSingleChoiceItems(labels, choices.indexOfFirst { it.selected }) { d, i ->
+                    result.complete(prompt.confirm(choices[i]))
+                    d.dismiss()
+                }
+            }
+            builder.show()
+            return result
+        }
+
+        override fun onAlertPrompt(
+            s: GeckoSession,
+            prompt: PromptDelegate.AlertPrompt,
+        ): GeckoResult<PromptDelegate.PromptResponse> {
+            val result = GeckoResult<PromptDelegate.PromptResponse>()
+            AlertDialog.Builder(this@MainActivity).setMessage(prompt.message)
+                .setOnDismissListener { result.complete(prompt.dismiss()) }
+                .setPositiveButton(android.R.string.ok, null).show()
+            return result
+        }
+
+        override fun onButtonPrompt(
+            s: GeckoSession,
+            prompt: PromptDelegate.ButtonPrompt,
+        ): GeckoResult<PromptDelegate.PromptResponse> {
+            val result = GeckoResult<PromptDelegate.PromptResponse>()
+            AlertDialog.Builder(this@MainActivity).setTitle(prompt.title).setMessage(prompt.message)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    result.complete(prompt.confirm(PromptDelegate.ButtonPrompt.Type.POSITIVE))
+                }
+                .setNegativeButton(android.R.string.cancel) { _, _ ->
+                    result.complete(prompt.confirm(PromptDelegate.ButtonPrompt.Type.NEGATIVE))
+                }
+                .setOnCancelListener { result.complete(prompt.dismiss()) }
+                .show()
             return result
         }
     }

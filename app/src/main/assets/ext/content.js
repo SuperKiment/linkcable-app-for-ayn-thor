@@ -166,7 +166,19 @@ function page(CSS, BRIDGE_URL) {
 
   function onNative(d) {
     if (typeof d !== 'string') return;
-    if (d === 'ui') { document.documentElement.classList.toggle('lcd-ui'); return; }
+    if (d === 'ui') {
+      // Retour ferme d'abord la fenêtre ouverte (réglages, échange…), sinon bascule l'interface du site.
+      const dialogs = [...document.querySelectorAll('dialog[open]')];
+      const popover = [...document.querySelectorAll(':popover-open')].pop();
+      if (popover) { popover.hidePopover(); return; }
+      const dialog = dialogs.pop();
+      if (dialog) {
+        if (dialog.requestClose) dialog.requestClose(); else dialog.close();
+        return;
+      }
+      document.documentElement.classList.toggle('lcd-ui');
+      return;
+    }
     if (d === 'panel:next' || d === 'panel:prev') { jumpPanel(d === 'panel:next' ? 1 : -1); return; }
     if (d === 'chat') {
       const sec = document.getElementById('chat-section');

@@ -5,3 +5,4 @@
 - 2026-12-05 : v1 WebView abandonnée (WebView Thor 109 32 bits, crash ROM 256 Mo). Décision utilisateur : GeckoView. v0.1 GeckoView testée sur le Thor.
 - 2026-12-05 : connexion Google réparée (support des popups GeckoView).
 - 2026-12-05 : v0.2 ergonomie : mise en page bureau (densité + pointeur fin), colonne de panneaux, GBA, raccourcis L2, clavier sans redimensionnement.
+- 2026-12-05 : listes <select>, alert/confirm (délégués GeckoView), Retour ferme d'abord dialog/popover ; A/B/X/Y sans inversion.
