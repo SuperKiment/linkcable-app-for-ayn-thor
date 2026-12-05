@@ -29,3 +29,5 @@ Les plages ne sont volontairement pas recopiées ici : elles se périmaient. L'i
 
 ## Tâches terminées (`old-tasks/`)
 <!-- Une ligne par dossier archivé. -->
+
+- [Notes techniques](project-specific-docs/notes-techniques.md) : site, Thor, architecture, test.

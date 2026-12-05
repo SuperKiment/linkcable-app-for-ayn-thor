@@ -1,0 +1,13 @@
+{
+  "manifest_version": 2,
+  "name": "LinkCable Dual",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "lcd@linkcable.dual" } },
+  "content_scripts": [
+    {
+      "matches": ["https://linkcable.app/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

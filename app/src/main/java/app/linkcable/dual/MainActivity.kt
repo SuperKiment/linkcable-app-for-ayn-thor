@@ -1,7 +1,6 @@
 package app.linkcable.dual
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -10,214 +9,190 @@ import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.Looper
-import android.util.Base64
 import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
-import android.webkit.PermissionRequest
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.webkit.WebMessageCompat
-import androidx.webkit.WebMessagePortCompat
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
-import org.json.JSONObject
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate
+import org.mozilla.geckoview.GeckoSession.PromptDelegate
+import org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebExtension
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var webView: WebView
+    private lateinit var geckoView: GeckoView
+    private lateinit var session: GeckoSession
     private val renderer = FrameRenderer()
     private var presentation: BottomPresentation? = null
     private lateinit var displayManager: DisplayManager
-
-    private val frameThread = HandlerThread("lcd-frames").apply { start() }
-    private val frameHandler = Handler(frameThread.looper)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var bridge: LocalBridge
 
-    private var nativePort: WebMessagePortCompat? = null
-    private var injectScript = ""
-    private var documentStartInjected = false
-
-    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var filePrompt: Pair<FilePrompt, GeckoResult<PromptDelegate.PromptResponse>>? = null
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
-        fileCallback = null
+        val (prompt, result) = filePrompt ?: return@registerForActivityResult
+        filePrompt = null
+        result.complete(if (uri != null) prompt.confirm(this, uri) else prompt.dismiss())
     }
 
-    private var pendingPermission: PermissionRequest? = null
+    private var micCallback: PermissionDelegate.Callback? = null
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        pendingPermission?.let { if (ok) it.grant(it.resources) else it.deny() }
-        pendingPermission = null
+        micCallback?.let { if (ok) it.grant() else it.reject() }
+        micCallback = null
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        webView = WebView(this)
-        setContentView(webView)
+        geckoView = GeckoView(this)
+        setContentView(geckoView)
         hideSystemBars()
-        webView.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            @Suppress("DEPRECATION")
-            databaseEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            allowFileAccess = false
+
+        bridge = LocalBridge(onFrame = renderer::draw, onText = ::onPageText)
+
+        val rt = runtime(this)
+        session = GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(false).build())
+        session.navigationDelegate = navigationDelegate
+        session.promptDelegate = promptDelegate
+        session.permissionDelegate = permissionDelegate
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCrash(s: GeckoSession) = restartSession()
+            override fun onKill(s: GeckoSession) = restartSession()
         }
-        webView.isFocusable = true
-        webView.isFocusableInTouchMode = true
-
-        injectScript = "window.__LCD_CSS=" + JSONObject.quote(asset("inject.css")) + ";\n" + asset("inject.js")
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, injectScript, setOf(ORIGIN))
-            documentStartInjected = true
-        }
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (isSite(request.url)) return false
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, request.url))
-                } catch (_: ActivityNotFoundException) {}
-                return true
-            }
-
-            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                if (!documentStartInjected && isSite(Uri.parse(url))) view.evaluateJavascript(injectScript, null)
-            }
-
-            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
-                // Sans ça, un plantage du renderer tue toute l'app. On recrée l'activité à la place.
-                Log.e(TAG, "Renderer WebView perdu (crash=${detail.didCrash()})")
-                recreate()
-                return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                if (!isSite(Uri.parse(url))) return
-                if (!documentStartInjected) view.evaluateJavascript(injectScript, null)
-                openChannel()
-                view.requestFocus()
-            }
-        }
-
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(
-                view: WebView,
-                callback: ValueCallback<Array<Uri>>,
-                params: FileChooserParams,
-            ): Boolean {
-                fileCallback?.onReceiveValue(null)
-                fileCallback = callback
-                return try {
-                    pickFile.launch(arrayOf("*/*"))
-                    true
-                } catch (_: ActivityNotFoundException) {
-                    fileCallback = null
-                    false
-                }
-            }
-
-            override fun onPermissionRequest(request: PermissionRequest) {
-                if (!isSite(request.origin) || request.resources.any { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }) {
-                    request.deny()
-                    return
-                }
-                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED
-                ) {
-                    request.grant(request.resources)
-                } else {
-                    pendingPermission?.deny()
-                    pendingPermission = request
-                    askMic.launch(Manifest.permission.RECORD_AUDIO)
-                }
-            }
-        }
+        session.open(rt)
+        geckoView.setSession(session)
 
         displayManager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         displayManager.registerDisplayListener(displayListener, mainHandler)
         showPresentation()
 
-        if (savedInstanceState == null) webView.loadUrl(intent?.data?.takeIf { isSite(it) }?.toString() ?: "$ORIGIN/")
-        else webView.restoreState(savedInstanceState)
+        val start = intent?.data?.takeIf { isSite(it) }?.toString() ?: "$ORIGIN/"
+        extension!!.accept({ session.loadUri(start) }, { session.loadUri(start) })
+        handleDebugIntent(intent)
     }
 
-    // --- Canal natif <-> page -------------------------------------------------------------
-
-    private fun openChannel() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.CREATE_WEB_MESSAGE_CHANNEL) ||
-            !WebViewFeature.isFeatureSupported(WebViewFeature.POST_WEB_MESSAGE)
-        ) {
-            Log.w(TAG, "WebMessageChannel non supporté : écran du bas désactivé")
-            return
+    private fun restartSession() {
+        Log.e(TAG, "Processus de contenu Gecko perdu, rechargement")
+        mainHandler.post {
+            session.close()
+            session.open(runtime(this))
+            geckoView.releaseSession()
+            geckoView.setSession(session)
+            session.loadUri("$ORIGIN/")
         }
-        nativePort?.close()
-        val ports = WebViewCompat.createWebMessageChannel(webView)
-        val port = ports[0]
-        nativePort = port
-        port.setWebMessageCallback(frameHandler, object : WebMessagePortCompat.WebMessageCallbackCompat() {
-            override fun onMessage(p: WebMessagePortCompat, message: WebMessageCompat?) {
-                if (message != null) onPageMessage(message)
-            }
-        })
-        val ab = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)
-        WebViewCompat.postWebMessage(
-            webView,
-            WebMessageCompat(if (ab) "lcd-init:ab" else "lcd-init:str", arrayOf(ports[1])),
-            Uri.parse(ORIGIN),
-        )
-        Log.i(TAG, "Canal ouvert (ArrayBuffer : $ab)")
     }
 
-    /** Thread des frames. */
-    private fun onPageMessage(m: WebMessageCompat) {
-        if (m.type == WebMessageCompat.TYPE_ARRAY_BUFFER) {
-            val buf = ByteBuffer.wrap(m.arrayBuffer).order(ByteOrder.LITTLE_ENDIAN)
-            if (buf.remaining() < 4) return
-            val w = buf.short.toInt() and 0xffff
-            val h = buf.short.toInt() and 0xffff
-            if (buf.remaining() != w * h * 4) return
-            renderer.draw(buf.slice(), w, h)
-            return
-        }
-        val s = m.data ?: return
+    // --- Pont avec la page ---------------------------------------------------------------
+
+    /** Thread de lecture du pont. */
+    private fun onPageText(s: String) {
         when {
-            s.startsWith("f:") -> {
-                val parts = s.substring(2).split(',', limit = 3)
-                if (parts.size != 3) return
-                val w = parts[0].toInt()
-                val h = parts[1].toInt()
-                val bytes = Base64.decode(parts[2], Base64.DEFAULT)
-                if (bytes.size == w * h * 4) renderer.draw(ByteBuffer.wrap(bytes), w, h)
-            }
             s == "mode:ds" -> {}
             s.startsWith("mode:") -> renderer.drawIdle(if (s == "mode:other") "Partie à un écran" else "LinkCable Dual")
         }
     }
 
-    private fun sendTouch(type: String, x: Float, y: Float) {
-        val port = nativePort ?: return
-        try {
-            port.postMessage(WebMessageCompat("t:$type,${x.toInt()},${y.toInt()}"))
-        } catch (e: Exception) {
-            Log.w(TAG, "Envoi tactile impossible", e)
+    private fun sendTouch(type: String, x: Float, y: Float) = bridge.send("t:$type,${x.toInt()},${y.toInt()}")
+
+    // --- Navigation, fichiers, permissions ------------------------------------------------
+
+    private val navigationDelegate = object : GeckoSession.NavigationDelegate {
+        override fun onLoadRequest(
+            s: GeckoSession,
+            request: GeckoSession.NavigationDelegate.LoadRequest,
+        ): GeckoResult<AllowOrDeny>? {
+            val uri = Uri.parse(request.uri)
+            if (isSite(uri) || uri.scheme == "about" || uri.scheme == "blob" || uri.scheme == "data") {
+                return GeckoResult.allow()
+            }
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: ActivityNotFoundException) {}
+            return GeckoResult.deny()
+        }
+    }
+
+    private val promptDelegate = object : PromptDelegate {
+        override fun onFilePrompt(s: GeckoSession, prompt: FilePrompt): GeckoResult<PromptDelegate.PromptResponse> {
+            val result = GeckoResult<PromptDelegate.PromptResponse>()
+            debugRom?.let { path ->
+                // Build debug : fichier fourni par l'intent de test, sans sélecteur.
+                debugRom = null
+                result.complete(prompt.confirm(this@MainActivity, Uri.fromFile(File(path))))
+                return result
+            }
+            filePrompt?.let { (p, r) -> r.complete(p.dismiss()) }
+            filePrompt = prompt to result
+            try {
+                pickFile.launch(arrayOf("*/*"))
+            } catch (_: ActivityNotFoundException) {
+                filePrompt = null
+                result.complete(prompt.dismiss())
+            }
+            return result
+        }
+    }
+
+    private val permissionDelegate = object : PermissionDelegate {
+        override fun onContentPermissionRequest(
+            s: GeckoSession,
+            perm: PermissionDelegate.ContentPermission,
+        ): GeckoResult<Int> {
+            // Accès à localhost (pont WebSocket), stockage persistant (sauvegardes), son.
+            val allowed = isSite(Uri.parse(perm.uri)) && perm.permission in setOf(
+                PermissionDelegate.PERMISSION_LOCAL_DEVICE_ACCESS,
+                PermissionDelegate.PERMISSION_PERSISTENT_STORAGE,
+                PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+                PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
+            )
+            return GeckoResult.fromValue(
+                if (allowed) PermissionDelegate.ContentPermission.VALUE_ALLOW
+                else PermissionDelegate.ContentPermission.VALUE_DENY
+            )
+        }
+
+        override fun onAndroidPermissionsRequest(
+            s: GeckoSession,
+            permissions: Array<out String>?,
+            callback: PermissionDelegate.Callback,
+        ) {
+            if (permissions?.all { it == Manifest.permission.RECORD_AUDIO } == true &&
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                micCallback?.reject()
+                micCallback = callback
+                askMic.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                callback.grant()
+            }
+        }
+
+        override fun onMediaPermissionRequest(
+            s: GeckoSession,
+            uri: String,
+            video: Array<out PermissionDelegate.MediaSource>?,
+            audio: Array<out PermissionDelegate.MediaSource>?,
+            callback: PermissionDelegate.MediaCallback,
+        ) {
+            val mic = audio?.firstOrNull()
+            if (isSite(Uri.parse(uri)) && mic != null && video.isNullOrEmpty()) callback.grant(null, mic)
+            else callback.reject()
         }
     }
 
@@ -269,16 +244,35 @@ class MainActivity : AppCompatActivity() {
     private fun handleKey(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             // Retour : affiche / masque l'interface du site (menu, sauvegardes, chat), ne ferme pas l'app.
-            if (event.action == KeyEvent.ACTION_UP) {
-                nativePort?.postMessage(WebMessageCompat("ui"))
-                    ?: if (webView.canGoBack()) webView.goBack() else Unit
-            }
+            if (event.action == KeyEvent.ACTION_UP) bridge.send("ui")
             return true
         }
         val mapped = KeyMapper.translate(event) ?: return false
-        if (!webView.hasFocus()) webView.requestFocus()
-        webView.dispatchKeyEvent(mapped)
+        when (mapped.action) {
+            KeyEvent.ACTION_DOWN -> session.textInput.onKeyDown(mapped.keyCode, mapped)
+            KeyEvent.ACTION_UP -> session.textInput.onKeyUp(mapped.keyCode, mapped)
+        }
         return true
+    }
+
+    // --- Test (build debug) ---------------------------------------------------------------
+
+    private var debugRom: String? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.data?.takeIf { isSite(it) }?.let { session.loadUri(it.toString()) }
+        handleDebugIntent(intent)
+    }
+
+    /**
+     * Build debug uniquement : `--es rom <chemin>` répond au prochain sélecteur de fichier,
+     * `--es js <code>` exécute du JS dans la page (résultat dans logcat, tag GeckoConsole).
+     */
+    private fun handleDebugIntent(intent: Intent?) {
+        if (!BuildConfig.DEBUG || intent == null) return
+        intent.getStringExtra("rom")?.let { debugRom = it }
+        intent.getStringExtra("js")?.let { bridge.send("e:$it") }
     }
 
     // --- Cycle de vie -----------------------------------------------------------------------
@@ -288,17 +282,11 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) hideSystemBars()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        webView.saveState(outState)
-    }
-
     override fun onDestroy() {
         displayManager.unregisterDisplayListener(displayListener)
         dismissPresentation()
-        nativePort?.close()
-        webView.destroy()
-        frameThread.quitSafely()
+        bridge.close()
+        session.close()
         super.onDestroy()
     }
 
@@ -309,8 +297,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun asset(name: String) = assets.open(name).bufferedReader().use { it.readText() }
-
     private fun isSite(uri: Uri?): Boolean {
         val host = uri?.host ?: return false
         return uri.scheme == "https" && (host == HOST || host.endsWith(".$HOST"))
@@ -320,5 +306,27 @@ class MainActivity : AppCompatActivity() {
         const val TAG = "LinkCableDual"
         const val HOST = "linkcable.app"
         const val ORIGIN = "https://$HOST"
+
+        private var sharedRuntime: GeckoRuntime? = null
+        private var extension: GeckoResult<WebExtension>? = null
+
+        /** Un seul GeckoRuntime par processus. */
+        fun runtime(context: Context): GeckoRuntime = sharedRuntime ?: GeckoRuntime.create(
+            context.applicationContext,
+            GeckoRuntimeSettings.Builder()
+                .remoteDebuggingEnabled(BuildConfig.DEBUG)
+                .consoleOutput(BuildConfig.DEBUG)
+                .build(),
+        ).also { rt ->
+            sharedRuntime = rt
+            extension = rt.webExtensionController
+                .ensureBuiltIn("resource://android/assets/ext/", "lcd@linkcable.dual")
+                .also {
+                    it.accept(
+                        { Log.i(TAG, "Extension chargée") },
+                        { e -> Log.e(TAG, "Extension non chargée", e) },
+                    )
+                }
+        }
     }
 }

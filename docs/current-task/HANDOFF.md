@@ -1,12 +1,10 @@
 # HANDOFF
 
-<!-- Écrit par l'orchestrateur seulement. Permet de reprendre le travail dans une nouvelle conversation : réécrit à chaque fin d'étape, pas cumulatif à l'infini. -->
-
-## Dernière action (AAAA-MM-JJ)
-<!-- Ce qui vient d'être fait, état du build/tests, ce qui n'est pas commité, prochaine étape. -->
+## Dernière action
+2026-12-05 : v0.1 GeckoView fonctionnelle sur le Thor. Vérifié : Noir/Blanc (256 Mo) démarre, écran DS du haut en haut (4:3), écran DS du bas en bas, tactile mappé au bon point, manette OK (confirmé par l'utilisateur).
 
 ## Reprendre ici
-<!-- La prochaine tâche précise, avec les points d'attention immédiats. -->
+Non vérifié : fluidité 60 fps / CPU, multijoueur avec un joueur PC, persistance de la sauvegarde après relance, Mic, accès menu via ☰/Retour, inversion A/B à confirmer. APK debug 216 Mo (libs non compressées) : envisager `packaging.jniLibs.useLegacyPackaging = true`.
 
 ## Accès
-<!-- Outils, accès, commandes qui ont posé problème et leur correctif (environnement, droits, MCP…). -->
+adb : `svc power stayon usb` activé sur le Thor pour les tests ; Wi-Fi réactivé et mode avion désactivé par Claude.

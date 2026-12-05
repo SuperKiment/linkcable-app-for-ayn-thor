@@ -15,7 +15,7 @@ import android.view.WindowManager
 /**
  * Écran du bas : affiche la moitié basse du canvas DS et renvoie le tactile.
  * [onTouch] reçoit (type, x, y) en coordonnées de la frame (0..largeur, 0..hauteur).
- * [onKey] reçoit les touches manette si la fenêtre a pris le focus malgré tout.
+ * [onKey] reçoit les touches manette quand l'écran du bas a le focus.
  */
 class BottomPresentation(
     context: Context,
@@ -28,10 +28,9 @@ class BottomPresentation(
     @Suppress("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Ne pas voler le focus : la manette doit rester sur la WebView de l'écran du haut.
-        window?.addFlags(
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        )
+        // Focusable exprès : un toucher en bas donne le focus à l'écran du bas. Sans fenêtre focusable ici,
+        // le focus (et la manette) irait au launcher AYN de l'écran du bas. Les touches sont relayées via onKey.
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val view = SurfaceView(context)
         view.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) {}

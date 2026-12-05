@@ -1,5 +1,7 @@
 package app.linkcable.dual
 
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 
 /**
@@ -50,9 +52,21 @@ object KeyMapper {
         return cached[keyCode]
     }
 
+    /** Scan codes Linux (evdev) : Gecko en déduit KeyboardEvent.code, que le site lit pour les lettres. */
+    private val scanCodes = mapOf(
+        KeyEvent.KEYCODE_X to 45, KeyEvent.KEYCODE_Z to 44, KeyEvent.KEYCODE_S to 31, KeyEvent.KEYCODE_A to 30,
+        KeyEvent.KEYCODE_Q to 16, KeyEvent.KEYCODE_W to 17, KeyEvent.KEYCODE_M to 50,
+        KeyEvent.KEYCODE_ENTER to 28, KeyEvent.KEYCODE_DEL to 14,
+        KeyEvent.KEYCODE_DPAD_UP to 103, KeyEvent.KEYCODE_DPAD_DOWN to 108,
+        KeyEvent.KEYCODE_DPAD_LEFT to 105, KeyEvent.KEYCODE_DPAD_RIGHT to 106,
+    )
+
     /** KeyEvent clavier équivalent (même action, même répétition). */
     fun translate(e: KeyEvent): KeyEvent? {
         val code = map(e.keyCode) ?: return null
-        return KeyEvent(e.downTime, e.eventTime, e.action, code, e.repeatCount, 0)
+        return KeyEvent(
+            e.downTime, e.eventTime, e.action, code, e.repeatCount, 0,
+            KeyCharacterMap.VIRTUAL_KEYBOARD, scanCodes[code] ?: 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD,
+        )
     }
 }
